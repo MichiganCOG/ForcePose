@@ -229,12 +229,16 @@ def fetch(subjects, action_filter=None, subset=1, parse_3d_poses=True):
             out_poses_2d[i] = out_poses_2d[i][start:start+n_frames:stride]
             if out_poses_3d is not None:
                 out_poses_3d[i] = out_poses_3d[i][start:start+n_frames:stride]
+            if out_forces is not None:
+                out_forces[i] = out_forces[i][start:start+n_frames:stride]
     elif stride > 1:
         # Downsample as requested
         for i in range(len(out_poses_2d)):
             out_poses_2d[i] = out_poses_2d[i][::stride]
             if out_poses_3d is not None:
                 out_poses_3d[i] = out_poses_3d[i][::stride]
+            if out_forces is not None:
+                out_forces[i] = out_forces[i][::stride]
 
 
     return out_camera_params, out_poses_3d, out_poses_2d, out_forces
@@ -867,6 +871,8 @@ else:
                 out_poses_2d[i] = out_poses_2d[i][::stride]
                 if out_poses_3d is not None:
                     out_poses_3d[i] = out_poses_3d[i][::stride]
+                if out_forces:
+                    out_forces[i] = out_forces[i][::stride]
 
         if len(out_camera_params) == 0:
             out_camera_params = None
