@@ -440,7 +440,7 @@ if not args.evaluate:
                     #inputs_3d[:, :, 0] = 0
 
                     if args.multitask and in_chans == 2: # Only multitask when input is 2D
-                        predicted_3d_pos, predicted_grf = model_pos_train(inputs_2d)
+                        predicted_3d_pos, predicted_grf = model_pos(inputs_2d)
                         predicted_3d_pos_flip, predicted_grf_flip = model_pos(inputs_2d_flip)
 
                         predicted_3d_pos_flip[:, :, :, 0] *= -1
@@ -498,7 +498,7 @@ if not args.evaluate:
 
                     # Compute 3D poses
                     if args.multitask and in_chans == 2:
-                        predicted_3d_pos, predicted_grf = model_pos_train(inputs_2d)
+                        predicted_3d_pos, predicted_grf = model_pos(inputs_2d)
                         loss_3d_pos = args.multitask_alpha * mpjpe(predicted_3d_pos, inputs_3d) + force_mse(predicted_grf, targ_grf, thresholds)
                     else:
                         predicted_grf = model_pos(inputs_2d)
@@ -633,7 +633,7 @@ def evaluate(test_generator, action=None, return_predictions=False, use_trajecto
                 inputs_3d = inputs_3d.cuda()
 
             if args.multitask and in_chans == 2: # Only multitask when input is 2D 
-                _, predicted_grf = model_pos_train(inputs_2d)
+                _, predicted_grf = model_pos(inputs_2d)
                 _, predicted_grf_flip = model_pos(inputs_2d_flip)
             else:
                 predicted_grf = model_pos(inputs_2d)
