@@ -161,10 +161,10 @@ class ChunkedGenerator:
                         seq_grf = self.forces[seq_i]
                         low_grf = max(start_3d, 0)
                         high_grf = min(end_3d, seq_grf.shape[0])
-                        pad_left_grf = low_3d - start_3d
-                        pad_right_grf = end_3d - high_3d
+                        pad_left_grf = low_grf - start_3d
+                        pad_right_grf = end_3d - high_grf
                         if pad_left_grf != 0 or pad_right_grf != 0:
-                            self.batch_grf[i] = np.pad(seq_grf[low_grf:high_grf], ((pad_left_grf, pad_right_grf), (0, 0), (0, 0)), 'edge')
+                            self.batch_grf[i] = np.pad(seq_grf[low_grf:high_grf], ((pad_left_grf, pad_right_grf), (0, 0)), 'edge')
                         else:
                             self.batch_grf[i] = seq_grf[low_grf:high_grf]
 
@@ -183,17 +183,14 @@ class ChunkedGenerator:
 
                 if self.endless:
                     self.state = (b_i + 1, pairs)
-                if self.poses_3d is None and self.cameras is None:
-                    yield None, None, self.batch_2d[:len(chunks)]
-                elif self.poses_3d is not None and self.cameras is None:
-                    yield None, self.batch_3d[:len(chunks)], self.batch_2d[:len(chunks)]
-                elif self.poses_3d is None:
-                    yield self.batch_cam[:len(chunks)], None, self.batch_2d[:len(chunks)]
-                elif self.forces is not None:
-                    yield self.batch_cam[:len(chunks)], self.batch_3d[:len(chunks)], self.batch_2d[:len(chunks)], self.batch_grf[:len(chunks)]
+                size = len(chunks)
+                cam = self.batch_cam[:size] if self.cameras is not None else None
+                xyz = self.batch_3d[:size] if self.poses_3d is not None else None
+                if self.forces is not None:
+                    yield cam, xyz, self.batch_2d[:size], self.batch_grf[:size]
                 else:
-                    yield self.batch_cam[:len(chunks)], self.batch_3d[:len(chunks)], self.batch_2d[:len(chunks)]
-            
+                    yield cam, xyz, self.batch_2d[:size]
+
             if self.endless:
                 self.state = None
             else:
