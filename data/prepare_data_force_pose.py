@@ -10,7 +10,6 @@ import argparse
 import os
 import zipfile
 import numpy as np
-import h5py
 import json
 from glob import glob
 from shutil import rmtree
@@ -83,6 +82,41 @@ h36m_metadata = {
         [1, 2, 3, 14, 15, 16],
     ]
 }
+
+
+def aligned_detections(frames, cameras):
+    """Keep all views on the same clock and return their shared frame slice."""
+    start, stop = 0, len(frames)
+    tracks = []
+    for cam in cameras:
+        first = last = previous = None
+        track = []
+        for i, frame in enumerate(frames):
+            if cam in frame:
+                last = i + 1
+                if frame[cam]:
+                    if first is None:
+                        first = i
+                    previous = frame[cam]['keypoints']
+            # Missing keys and empty detections must both occupy a frame.
+            track.append(previous)
+
+        if last is None:  # This view is absent for the entire trial.
+            continue
+        if first is None:
+            raise ValueError('No usable detections for {}'.format(cam))
+        # Never wrap a leading miss to the last frame or extend a shorter video.
+        start = max(start, first)
+        stop = min(stop, last)
+        tracks.append(track)
+
+    if not tracks or start >= stop:
+        raise ValueError('Camera views have no overlapping detections')
+    window = slice(start, stop)
+    poses = [np.asarray(track[window]).reshape(stop - start, 17, 3)[..., :2]
+             for track in tracks]
+    return poses, window
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Force Pose dataset converter')
@@ -157,40 +191,13 @@ if __name__ == '__main__':
                     for marker in mocap_markers:
                         positions.append(np.asarray(mocap[marker]))
 
-                    #Gather 2D predictions from each view, not all trials have all views
-                    keypoints_2d = []
-                    keypoints_3d_tri = [] #Triangulated 3D keypoints from 2D views
-                    view_lens = []
-                    for cam in cameras:
-                        kpts = [] 
-                        min_len = 0
-                        for idx, f in enumerate(frames):
-                            if cam not in f: #Camera view is missing for this frame
-                                continue
-                            else: 
-                                min_len += 1
-                                if len(f[cam]) == 0: #Incase of missed detection, use previous pose
-                                    kpts.append(frames[idx-1][cam]['keypoints'])
-                                else:
-                                    kpts.append(f[cam]['keypoints'])
-
-                        if len(kpts) > 0:
-                            kpts = np.array(kpts).reshape(-1, 17, 3)[...,:2] #Keep only x,y positions
-                            keypoints_2d.append(kpts)
-                            view_lens.append(min_len)
-
-                    keypoints_3d_tri = np.stack([np.array(f['triangulated_pose']) for f in frames]) #Triangulated 3D keypoints from 2D views
+                    # Gather detections without shifting a view past a dropped frame.
+                    keypoints_2d, window = aligned_detections(frames[:total_frames], cameras)
+                    keypoints_3d_tri = np.stack([np.array(f['triangulated_pose']) for f in frames[window]])
                     positions = np.stack(positions, axis=1) #Expected shape: (T_p x 47 x 3) T_p should be exactly 1/6 sampling rate of force plates
                     indices   = np.linspace(0, len(time)/6-1, total_frames).astype(np.int32)
-                    positions = positions[indices]
-
-                    #Truncate to min_len across all viewpoints
-                    min_len = min(view_lens)
-                    keypoints_3d_tri = keypoints_3d_tri[:min_len]
-                    positions        = positions[:min_len]
-                    forces           = forces[:min_len]
-                    for idx in range(len(keypoints_2d)):
-                        keypoints_2d[idx] = keypoints_2d[idx][:min_len]
+                    positions = positions[indices][window]
+                    forces = forces[window]
 
                     #positions /= 1000 # Supposed to originally be in meters, but scale seems to large. Reduce scale by 1000
                     #keypoints_3d_tri /= 1000 
