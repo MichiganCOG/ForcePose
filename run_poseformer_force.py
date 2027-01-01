@@ -812,20 +812,14 @@ if args.render:
 
 else:
     print('Evaluating...')
-    all_actions = {}
+    # evaluate() keys its outputs by camera ID. Keep the views of each
+    # trial together without mixing in the same cameras from other trials.
+    all_actions = []
     all_actions_by_subject = {}
     for subject in subjects_test:
-        if subject not in all_actions_by_subject:
-            all_actions_by_subject[subject] = {}
-
-        for action in dataset[subject].keys():
-            action_name = action.split(' ')[0]
-            if action_name not in all_actions:
-                all_actions[action_name] = []
-            if action_name not in all_actions_by_subject[subject]:
-                all_actions_by_subject[subject][action_name] = []
-            all_actions[action_name].append((subject, action))
-            all_actions_by_subject[subject][action_name].append((subject, action))
+        trials = [(subject, action) for action in dataset[subject]]
+        all_actions.extend(trials)
+        all_actions_by_subject[subject] = trials
 
 
     def fetch_actions(actions):
@@ -886,8 +880,8 @@ else:
         cam_losses = {}
         cam_groups_losses = {}
         seq_force_stats = {1:[], 3:[], 5:[]}
-        for action_key in actions.keys():
-            print('Subject: {}'.format(actions[action_key][0][0]))
+        for subject, action_key in actions:
+            print('Subject: {}'.format(subject))
             if action_filter is not None:
                 found = False
                 for a in action_filter:
@@ -897,7 +891,7 @@ else:
                 if not found:
                     continue
 
-            cameras_act, poses_act, poses_2d_act, forces_act, seq_names = fetch_actions(actions[action_key])
+            cameras_act, poses_act, poses_2d_act, forces_act, seq_names = fetch_actions([(subject, action_key)])
             if in_chans == 3: #Using 3D keypoints as input 
                 poses_2d_act = poses_act
 
@@ -934,7 +928,7 @@ else:
                 cam_stats_pred = eval_losses['cam_stats_pred']
                 cam_stats_gt = eval_losses['cam_stats_gt']
 
-            seq = actions[action_key][0][0]+'_'+action_key
+            seq = (subject, action_key)
             for cam,v in losses.items():
                 if cam not in cam_losses.keys():
                     cam_losses[cam] = []
