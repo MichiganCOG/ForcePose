@@ -46,6 +46,28 @@ def deterministic_random(min_value, max_value, data):
     raw_value = int.from_bytes(digest[:4], byteorder='little', signed=False)
     return int(raw_value / (2**32 - 1) * (max_value - min_value)) + min_value
 
+def load_force_weights(model, state_dict, *, evaluate=False):
+    """Restore the underlying model whether or not training used DataParallel."""
+    if isinstance(model, torch.nn.DataParallel):
+        model = model.module
+    if all(key.startswith('module.') for key in state_dict):
+        state_dict = {key[len('module.'):]: value for key, value in state_dict.items()}
+
+    params = set(dict(model.named_parameters()))
+    if params and params.isdisjoint(state_dict):
+        raise RuntimeError('No matching parameters in the force checkpoint')
+    if evaluate:
+        missing = params.difference(state_dict)
+        # The pose head is unused when predicting forces alone.
+        if not getattr(model, 'multitask', False):
+            missing = {key for key in missing if not key.startswith('head.')}
+        if missing:
+            raise RuntimeError('Missing evaluation weights: ' + ', '.join(sorted(missing)))
+
+    # Allow extra keys in older checkpoints and partial weights for fine-tuning.
+    model.load_state_dict(state_dict, strict=False)
+
+
 def load_pretrained_weights(model, checkpoint):
     """Load pretrianed weights to model
     Incompatible layers (unmatched in name or size) will be ignored
