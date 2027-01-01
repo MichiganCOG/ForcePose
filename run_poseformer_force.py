@@ -293,8 +293,8 @@ if args.resume or args.evaluate or args.pretrained:
     print('Loading checkpoint', chk_filename)
     checkpoint = torch.load(chk_filename, map_location=lambda storage, loc: storage)
     print('Epoch', checkpoint['epoch'])
-    model_pos_train.load_state_dict(checkpoint['model_pos'], strict=False)
-    model_pos.load_state_dict(checkpoint['model_pos'], strict=False)
+    for model in (model_pos_train, model_pos):
+        load_force_weights(model, checkpoint['model_pos'], evaluate=bool(args.evaluate))
 
 if in_chans == 3: #using 3D keypoints as input
     poses_valid_2d = poses_valid
