@@ -547,8 +547,8 @@ if not args.evaluate:
         # momentum = initial_momentum * np.exp(-epoch/args.epochs * np.log(initial_momentum/final_momentum))
         # model_pos_train.set_bn_momentum(momentum)
 
-        # Save checkpoint if necessary
-        if epoch % args.checkpoint_frequency == 0:
+        # Without validation there is no best checkpoint. Keep the final model even on short runs.
+        if epoch % args.checkpoint_frequency == 0 or (args.no_eval and epoch == args.epochs):
             chk_path = os.path.join(checkpoint_dir, 'epoch_{}.bin'.format(epoch))
             print('Saving checkpoint to', chk_path)
 
@@ -562,9 +562,8 @@ if not args.evaluate:
                 # 'random_state_semi': semi_generator.random_state() if semi_supervised else None,
             }, chk_path)
 
-        #### save best checkpoint
-        best_chk_path = os.path.join(checkpoint_dir, 'best_epoch.bin'.format(epoch))
-        if losses_3d_valid[-1] * 1000 < min_loss:
+        if not args.no_eval and losses_3d_valid[-1] * 1000 < min_loss:
+            best_chk_path = os.path.join(checkpoint_dir, 'best_epoch.bin')
             min_loss = losses_3d_valid[-1] * 1000
             print("save best checkpoint")
             torch.save({

@@ -140,6 +140,10 @@ python3 run_poseformer_force.py \
 ### Training 
 Remove the `evaluate` flag to train a new model or replace with `resume` or `pertained` to fine-tune an existing model.
 
+With `--no-eval`, `run_poseformer_force.py` skips per-epoch validation and leaves
+`best_epoch.bin` untouched. It saves numbered checkpoints at the usual interval
+and on the final epoch. The final evaluation still runs.
+
 ## Acknowledgements
 This code base was implemented from [VideoPose3D](https://github.com/facebookresearch/VideoPose3D) and [Poseformer](https://github.com/zczcwh/PoseFormer).
 
